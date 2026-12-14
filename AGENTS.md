@@ -96,7 +96,7 @@ docker run --rm -p 3000:3000 --env-file .env apay-backend
   - `payment-order-status.enum.ts` → `PaymentOrderStatusEnum` + type `PaymentOrderStatus`
   - `webhook-process-status.enum.ts` → `WebhookProcessStatusEnum` + type `WebhookProcessStatus`
   - `api-key-usage-action.enum.ts` → `ApiKeyUsageActionEnum` + type `ApiKeyUsageAction`
-  - `bank-app.enum.ts` → `BankAppEnum` (แอปธนาคารที่รับแจ้งเตือนผ่าน `POST /webhooks/ios-notify`, ตอนนี้มี `KBANK_K_PLUS = 'K_PLUS'`) + type `BankApp`
+  - `bank-app.enum.ts` → `BankAppEnum` (แอปธนาคารที่รับแจ้งเตือนผ่าน `POST /webhooks/ios-notify`, ตอนนี้มี `KBANK_K_PLUS = 'K_PLUS'`, `CLICX = CLICX`) + type `BankApp`
   - Query-value enums: `dashboard-interval.enum.ts`, `dashboard-usage-metric.enum.ts`, `sort-order.enum.ts`, `admin-businesses-sort-by.enum.ts` (`AdminBusinessesSortByEnum` + type `AdminBusinessesSortBy`)
   - Each file exports the runtime enum **and** a string-literal union type derived from it (`` `${XEnum}` ``), so entity/DTO types keep the exact same shape as before. Entity files (`payment-order.entity.ts`, `business-subscription.entity.ts`, `webhook-log.entity.ts`, `api-key-usage-log.entity.ts`) and `auth/types/auth-user.type.ts` re-export those types for backwards compatibility.
   - **ห้ามประกาศ union literal ซ้ำในโมดูลอื่น**: import จาก `src/enums` (หรือไฟล์ enum โดยตรง) และใช้ `Object.values(<Enum>)` เป็นค่าให้ `@IsIn(...)` / `In([...])` แทนการพิมพ์ค่าด้วยมือ เพื่อไม่ให้ validation กับ entity หลุดจากกัน (มี test คุมสัญญาที่ `src/enums/enums.spec.ts`)
@@ -186,8 +186,8 @@ docker run --rm -p 3000:3000 --env-file .env apay-backend
 **Endpoint**
 - `POST /api/v1/webhooks/ios-notify` — endpoint **กลางของทุกธนาคาร** (เดิม `/webhooks/kbank/ios-notify` ซึ่งถูกลบไปแล้ว) รับแจ้งเตือนเงินเข้าที่ iOS Shortcut ส่งต่อมา
   - Body: `{ app: 'K_PLUS', title: 'รายการเงินเข้า', body: 'บัญชี xxx-x-x8583-x  จำนวนเงิน 1.00 บาท  วันที่ 1 พ.ย. 69  22:57 น.' }` (`IosNotificationBody`, optional `timestamp` ใช้เป็น fallback เมื่อไม่มีวันเวลาในข้อความ)
-  - ฟิลด์ `app` ใช้เลือก parser ของแต่ละธนาคารผ่าน registry (`resolveBankApp()` — trim + case-insensitive) และค่าที่รองรับถูกประกาศไว้ที่ `BankAppEnum` (`src/enums/bank-app.enum.ts`) — **ตอนนี้รองรับเฉพาะ `K_PLUS` (KBank)**
-  - ธนาคารที่ยังไม่รองรับ หรือไม่ส่ง `app` มา → `400 Bad Request` `Unsupported bank app: "<app>" (หรือ missing). Supported apps: K_PLUS` และ**ไม่เขียน** `webhook_logs`
+  - ฟิลด์ `app` ใช้เลือก parser ของแต่ละธนาคารผ่าน registry (`resolveBankApp()` — trim + case-insensitive) และค่าที่รองรับถูกประกาศไว้ที่ `BankAppEnum` (`src/enums/bank-app.enum.ts`) — **ตอนนี้รองรับ `K_PLUS` (KBank) และ `CLICX` (CLICX Bank)**
+  - ธนาคารที่ยังไม่รองรับ หรือไม่ส่ง `app` มา → `400 Bad Request` `Unsupported bank app: "<app>" (หรือ missing). Supported apps: K_PLUS, CLICX` และ**ไม่เขียน** `webhook_logs`
   - ถ้าตั้ง Env `IOS_WEBHOOK_SECRET` (หรือ `KBANK_IOS_WEBHOOK_SECRET` ชื่อเดิม ซึ่งยังใช้ได้เพื่อ backward compatibility) ต้องส่ง Header `x-webhook-secret` ให้ตรง (ไม่ตรง → `401 Unauthorized`); ถ้าไม่ตั้งทั้งสองตัวจะเปิดให้เรียกได้ (dev)
   - ไม่มี message id จากต้นทาง → สร้าง `webhook_logs.message_id = ios-<uuid>` และตอบ `{ processed: 1, matched, order_id }`
   - **Idempotency**: อาศัยสถานะ Order (จับคู่ได้เฉพาะ `UNVERIFIED`) — ยิงซ้ำจะกลายเป็น `NO_MATCH` และไม่หักโควต้าซ้ำ
@@ -199,6 +199,7 @@ docker run --rm -p 3000:3000 --env-file .env apay-backend
   - Extracts 2-decimal transfer amount from Thai KBank notifications (keywords: `จำนวนเงิน`, `จำนวน`, `เงินเข้า`, `รับโอนเงิน`, `รับโอน`, `รับเงิน`, `โอนเข้า`).
   - Parses `DD/MM/YY(YY)` **หรือ** ชื่อเดือนไทย `D <เดือน> YY(YY)` (เช่น `1 พ.ย. 69`, รองรับชื่อเต็ม/ย่อ และมี/ไม่มีจุด) พร้อม `HH:mm` ใน `Asia/Bangkok`, converting 2-digit or 4-digit Thai Buddhist Era (พ.ศ.) years to CE (`convertBuddhistYearToCE`), falling back to the payload timestamp if no date is in the text.
 - `src/webhook/utils/kbank-ios-notification.parser.ts` (parser ประจำธนาคาร KBank): รวม `title` + `body` แล้วส่งต่อให้ `parseKBankMessage`; คืน `null` เมื่อไม่มี `body`, เป็นแจ้งเตือนเงินออก (`เงินออก`/`โอนออก`/`ถอนเงิน`/`จ่ายบิล`/`ชำระบิล`) หรือไม่พบยอดเงิน
+- `src/webhook/utils/clicx-ios-notification.parser.ts` (parser ประจำธนาคาร CLICX): รวม `title` + `body` แล้วส่งต่อให้ `parseKBankMessage` เช่นกัน; คืน `null` เมื่อไม่มี `body`, เป็นแจ้งเตือนเงินออก (`เงินออก`/`โอนออก`/`ถอนเงิน`/`จ่ายบิล`/`ชำระบิล`/`ชำระเงิน`/`จ่ายเงิน`/`ตัดบัญชี` — เช็กทั้ง `title` และ `body`) หรือไม่พบยอดเงิน
 
 **Order Matching, Quota Deduction & Callback (`WebhookService`)**
 - ใช้ `lookupKey = "${parsed.dateStr}_${parsed.amount}"` และค้นหาใน transaction ด้วย `pessimistic_write` lock เฉพาะ `status = 'UNVERIFIED'` + `expires_at >= :transferTime` (`findUnverifiedOrder`), เรียง `created_at DESC`
@@ -218,7 +219,7 @@ docker run --rm -p 3000:3000 --env-file .env apay-backend
   - Scope resolution: `business` callers are locked to their own `req.user.businessId` (passing another `business_id` throws `404`); `admin` callers must supply `?business_id=` (otherwise `400`).
   - `GET /overview`: KPI summary (`business`, `subscription` with `days_until_period_end`, `usage`, `transactions`, `api_keys`, `rate_limit`, `webhook.matched`). Returns `subscription: null` (without throwing) if no subscription is assigned yet.
   - `GET /usage/timeseries`: Zero-filled series for `qr_created`, `qr_paid`, `quota_deducted` (`metric` and `api_key_id` filters supported).
-  - `GET /transactions/timeseries`: Zero-filled series for `orders_created`, `paid_count`, `expired_count`, `gmv`, `average_order_value`, plus `status_breakdown` (`PAID`, `UNVERIFIED: { active, expired }`, `EXPIRED`). Orders with `status = 'UNVERIFIED'` and `expires_at <= now` are counted as expired.
+  - `GET /transactions/timeseries`: Zero-filled series for `orders_created`, `paid_count`, `expired_count` (GMV และ Average Order Value ถูกเอาออกแล้ว — ค่าดังกล่าวยังคงมีใน `GET /overview` และ `GET /admin/timeseries`), plus `status_breakdown` (`PAID`, `UNVERIFIED: { active, expired }`, `EXPIRED`). Orders with `status = 'UNVERIFIED'` and `expires_at <= now` are counted as expired.
   - `GET /rate-limit`: Sliding 60-minute `requests_last_hour`, `limit_per_hour`, `remaining`, `utilization` (clamped `0..1`), and hourly `QR_CREATED` series (`hours` default `24`, max `168`).
   - `GET /api-keys`: Per-key breakdown (`qr_created`, `qr_paid`, `quota_deducted`, `share_of_created`, `share_of_paid`, `include_deleted` default `true`; never exposes `key_hash`/`refresh_token_hash`).
   - `GET /api-keys/timeseries`: Stacked timeseries per API key (capped at top 10 keys by volume in range + `other` series).

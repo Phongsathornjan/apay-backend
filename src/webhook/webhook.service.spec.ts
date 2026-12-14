@@ -317,7 +317,7 @@ describe('WebhookService', () => {
           body: 'จำนวนเงิน 1.00 บาท',
         }),
       ).rejects.toThrow(
-        'Unsupported bank app: missing. Supported apps: K_PLUS',
+        'Unsupported bank app: missing. Supported apps: K_PLUS, CLICX',
       );
 
       expect(webhookLogsRepository.save).not.toHaveBeenCalled();
@@ -337,6 +337,56 @@ describe('WebhookService', () => {
         order_id: null,
       });
       expect(dataSource.transaction).toHaveBeenCalled();
+    });
+
+    it('accepts the CLICX bank app and matches its notifications by amount and datetime', async () => {
+      const order = buildIosOrder();
+      queryBuilder.getOne.mockResolvedValue(order);
+      subscriptionsService.deductQuotaOnPaid.mockResolvedValue(true);
+
+      const result = await service.handleIosNotification({
+        app: 'CLICX',
+        title: 'รายการเงินเข้า',
+        body: 'บัญชี xxx-x-x1234-x จำนวนเงิน 1.00 บาท วันที่ 1 พ.ย. 69 22:57 น.',
+      });
+
+      expect(result).toEqual({
+        processed: 1,
+        matched: true,
+        order_id: '20261101_1.00',
+      });
+      expect(queryBuilder.where).toHaveBeenCalledWith(
+        'order.lookup_key = :lookupKey',
+        { lookupKey: '20261101_1.00' },
+      );
+      expect(webhookLogsRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          process_status: 'MATCHED',
+          matched_order_id: '20261101_1.00',
+          parsed_amount: 1,
+          parsed_datetime: '20261101 22:57',
+        }),
+      );
+    });
+
+    it('logs NO_MATCH for a CLICX money-out notification without matching', async () => {
+      const result = await service.handleIosNotification({
+        app: 'CLICX',
+        title: 'รายการเงินออก',
+        body: 'จำนวนเงิน 1.00 บาท วันที่ 1 พ.ย. 69 22:57 น.',
+      });
+
+      expect(result).toEqual({
+        processed: 1,
+        matched: false,
+        order_id: null,
+      });
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+      expect(webhookLogsRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          process_status: 'NO_MATCH',
+        }),
+      );
     });
   });
 
