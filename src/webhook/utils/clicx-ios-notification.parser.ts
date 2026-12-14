@@ -1,5 +1,8 @@
 import type { IosNotificationBody } from '../types/ios-notification.type';
-import { ParsedKBankMessage, parseKBankMessage } from './kbank-message.parser';
+import {
+  ParsedClicxMessage,
+  parseClicxMessage,
+} from './clicx-message.parser';
 
 /**
  * คำที่บ่งชี้ว่าเป็นการแจ้งเตือน "เงินออก" (ไม่ใช่รายรับ)
@@ -43,10 +46,11 @@ function resolveFallbackTimestamp(
 
 /**
  * แกะยอดเงินและวันเวลาจาก Payload แจ้งเตือนของแอป CLICX ที่ iOS Shortcut ส่งมา
- * (`{ app, title, body }`) แล้วคืนค่าในรูปแบบเดียวกับ {@link parseKBankMessage}
+ * (`{ app, title, body }`) แล้วคืนค่าในรูปแบบเดียวกับ `ParsedKBankMessage`
  *
  * ฟังก์ชันนี้เป็น parser ประจำธนาคาร (CLICX) ที่ถูกเรียกผ่าน registry ใน
- * `ios-notification.parser.ts` ตามฟิลด์ `app = 'CLICX'`
+ * `ios-notification.parser.ts` ตามฟิลด์ `app = 'CLICX'` — การแกะข้อความ
+ * ใช้ {@link parseClicxMessage} ของ CLICX เอง ไม่ผ่าน parser ของ KBank
  *
  * คืนค่า `null` เมื่อ:
  * - ไม่มีข้อความให้แกะ
@@ -56,7 +60,7 @@ function resolveFallbackTimestamp(
 export function parseClicxIosNotification(
   payload: IosNotificationBody | null | undefined,
   fallbackTimestamp?: number,
-): ParsedKBankMessage | null {
+): ParsedClicxMessage | null {
   const title = typeof payload?.title === 'string' ? payload.title : '';
   const body = typeof payload?.body === 'string' ? payload.body : '';
 
@@ -73,5 +77,5 @@ export function parseClicxIosNotification(
   const timestamp =
     fallbackTimestamp ?? resolveFallbackTimestamp(payload?.timestamp);
 
-  return parseKBankMessage(text, timestamp);
+  return parseClicxMessage(text, timestamp);
 }

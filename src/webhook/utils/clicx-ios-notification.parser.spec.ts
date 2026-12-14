@@ -1,6 +1,21 @@
 import { parseClicxIosNotification } from './clicx-ios-notification.parser';
 
 describe('parseClicxIosNotification', () => {
+  it('parses the exact CLICX request sample', () => {
+    const result = parseClicxIosNotification({
+      app: 'CLICX',
+      title: 'รายการเงินเข้า',
+      body: 'บัญชี xxx-x-x8583-x  จำนวนเงิน 1.00 บาท  วันที่ 14 ธ.ค. 69  23:12 น.',
+    });
+
+    expect(result).toEqual({
+      amount: '1.00',
+      dateStr: '20261214',
+      transferTime: new Date('2026-12-14T16:12:00.000Z'),
+      datetimeStr: '20261214 23:12',
+    });
+  });
+
   it('parses amount and datetime from the CLICX app notification body', () => {
     const result = parseClicxIosNotification({
       app: 'CLICX',
