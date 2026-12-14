@@ -7,6 +7,7 @@
 export enum BankAppEnum {
   /** KBank (แอป K PLUS) */
   KBANK_K_PLUS = 'K_PLUS',
+  CLICX = 'CLICX'
 }
 
 export type BankApp = `${BankAppEnum}`;

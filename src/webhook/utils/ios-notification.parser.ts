@@ -1,5 +1,6 @@
 import { BankAppEnum, BankApp } from '../../enums';
 import type { IosNotificationBody } from '../types/ios-notification.type';
+import { parseClicxIosNotification } from './clicx-ios-notification.parser';
 import { parseKbankIosNotification } from './kbank-ios-notification.parser';
 import type { ParsedKBankMessage } from './kbank-message.parser';
 
@@ -18,6 +19,7 @@ export type BankNotificationParser = (
  */
 const BANK_NOTIFICATION_PARSERS: Record<BankApp, BankNotificationParser> = {
   [BankAppEnum.KBANK_K_PLUS]: parseKbankIosNotification,
+  [BankAppEnum.CLICX]: parseClicxIosNotification,
 };
 
 /** รายชื่อแอปธนาคารที่รองรับ (ใช้ในข้อความ error ของ endpoint) */

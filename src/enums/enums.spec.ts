@@ -64,11 +64,15 @@ describe('Domain enums', () => {
 
   describe('Bank apps', () => {
     it('defines every bank app accepted by the iOS notification webhook', () => {
-      expect(Object.values(BankAppEnum)).toEqual(['K_PLUS']);
+      expect(Object.values(BankAppEnum)).toEqual(['K_PLUS', 'CLICX']);
     });
 
     it('exposes the KBank K PLUS app as a named member', () => {
       expect(BankAppEnum.KBANK_K_PLUS).toBe('K_PLUS');
+    });
+
+    it('exposes the CLICX app as a named member', () => {
+      expect(BankAppEnum.CLICX).toBe('CLICX');
     });
   });
 

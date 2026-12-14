@@ -21,7 +21,7 @@ export class WebhookController {
    * รับแจ้งเตือนเงินเข้าจากแอปธนาคาร (ทุกธนาคารใช้ path เดียวกัน) ที่ส่งต่อผ่าน iOS Shortcut
    * Body: `{ app: 'K_PLUS', title: 'รายการเงินเข้า', body: '...' }`
    *
-   * - เลือก parser ตามฟิลด์ `app` (ตอนนี้รองรับเฉพาะ `K_PLUS` = KBank)
+   * - เลือก parser ตามฟิลด์ `app` (รองรับ `K_PLUS` = KBank และ `CLICX` = CLICX Bank)
    * - ธนาคารที่ยังไม่รองรับ (หรือไม่ส่ง `app`) → ตอบ `400 Unsupported bank app`
    *
    * ถ้าตั้ง Env `IOS_WEBHOOK_SECRET` (หรือ `KBANK_IOS_WEBHOOK_SECRET` ชื่อเดิม)
