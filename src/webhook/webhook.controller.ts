@@ -5,13 +5,9 @@ import {
   HttpCode,
   HttpStatus,
   Post,
-  Req,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { RawBodyRequest } from '@nestjs/common';
-import { Request } from 'express';
-import type { KbankIosNotificationBody } from './types/kbank-ios-notification.type';
-import type { LineWebhookBody } from './types/line-webhook.type';
+import type { IosNotificationBody } from './types/ios-notification.type';
 import { WebhookService } from './webhook.service';
 
 @Controller({
@@ -21,35 +17,20 @@ import { WebhookService } from './webhook.service';
 export class WebhookController {
   constructor(private readonly webhookService: WebhookService) {}
 
-  @Post('kbank/line')
-  @HttpCode(HttpStatus.OK)
-  handleKbankLineWebhook(
-    @Req() request: RawBodyRequest<Request>,
-    @Body() body: LineWebhookBody,
-    @Headers('x-line-signature') signature?: string,
-  ) {
-    const isValid = this.webhookService.verifySignature(
-      request.rawBody,
-      signature,
-    );
-
-    if (!isValid) {
-      throw new UnauthorizedException('Invalid LINE signature');
-    }
-
-    return this.webhookService.handleWebhook(body);
-  }
-
   /**
-   * รับแจ้งเตือนเงินเข้าจากแอป KBank (K PLUS) ที่ส่งต่อผ่าน iOS Shortcut
+   * รับแจ้งเตือนเงินเข้าจากแอปธนาคาร (ทุกธนาคารใช้ path เดียวกัน) ที่ส่งต่อผ่าน iOS Shortcut
    * Body: `{ app: 'K_PLUS', title: 'รายการเงินเข้า', body: '...' }`
    *
-   * ถ้าตั้ง Env `KBANK_IOS_WEBHOOK_SECRET` ต้องส่ง Header `x-webhook-secret` ให้ตรงด้วย
+   * - เลือก parser ตามฟิลด์ `app` (รองรับ `K_PLUS` = KBank และ `CLICX` = CLICX Bank)
+   * - ธนาคารที่ยังไม่รองรับ (หรือไม่ส่ง `app`) → ตอบ `400 Unsupported bank app`
+   *
+   * ถ้าตั้ง Env `IOS_WEBHOOK_SECRET` (หรือ `KBANK_IOS_WEBHOOK_SECRET` ชื่อเดิม)
+   * ต้องส่ง Header `x-webhook-secret` ให้ตรงด้วย
    */
-  @Post('kbank/ios-notify')
+  @Post('ios-notify')
   @HttpCode(HttpStatus.OK)
-  handleKbankIosNotification(
-    @Body() body: KbankIosNotificationBody,
+  handleIosNotification(
+    @Body() body: IosNotificationBody,
     @Headers('x-webhook-secret') secret?: string,
   ) {
     const isValid = this.webhookService.verifyIosNotificationSecret(secret);
